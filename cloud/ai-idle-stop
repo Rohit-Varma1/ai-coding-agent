@@ -1,0 +1,65 @@
+#!/bin/bash
+# ai cloud: switch the box off after a stretch with nothing going on (Rohit, 2026-11-13: a forgotten box must not
+# burn credits). Busy = an ai job or build running, a person using the ai page, someone logged in over SSH, or a chat
+# due to carry on after a plan limit resets within the idle minutes (2026-11-24).
+# Minutes come from /etc/ai-idle-minutes (default 30). Run every 2 minutes by ai-idle-stop.timer.
+#
+# 2026-11-17: an ai tab left open overnight kept the box on for 17 hours ($6 of his $20 month), because any open
+# connection to the page counted. Now the page counts only when someone touched it in the last few minutes (ai's
+# server stamps ~/.config/claude-agent/page-active then). And while the box stays on, his phone hears about it every
+# 2 hours: how long, what keeps it on, and this month's hours and cost so far ("tell me if it keeps running").
+# (the AI_* overrides are for tests/test_cloudbox.py only)
+state=${AI_IDLE_STATE:-/var/lib/ai-idle}
+ping=${AI_CLOUD_PING:-"sudo -u ubuntu /usr/local/bin/ai-cloud-ping"}
+halt=${AI_SHUTDOWN:-shutdown}
+stamp=$state/last-busy
+mkdir -p "$state"
+[ -f "$stamp" ] || touch "$stamp"
+minutes=$(cat /etc/ai-idle-minutes 2>/dev/null || echo 30)
+price=$(cat /etc/ai-hour-price 2>/dev/null || echo 0.36)
+page=${AI_PAGE_ACTIVE:-/home/ubuntu/.config/claude-agent/page-active}
+now=$(date +%s)
+mtime() { stat -c %Y "$1" 2>/dev/null || stat -f %m "$1"; }  # (GNU on the box; BSD in tests on the Mac)
+
+# this month's hours on: each run adds the time since the last run (at most 5 minutes, so a stop isn't counted)
+month=$state/month-$(date +%Y-%m)
+last=$(cat "$state/last-run" 2>/dev/null || echo "$now")
+step=$(( now - last )); [ "$step" -lt 0 ] && step=0; [ "$step" -gt 300 ] && step=300
+echo $(( $(cat "$month" 2>/dev/null || echo 0) + step )) > "$month"
+echo "$now" > "$state/last-run"
+
+busy=""
+${AI_PGREP:-pgrep} -f "agent\.py|codex_agent\.py|GradleWrapperMain" >/dev/null && busy="a job or build"
+[ -z "$busy" ] && [ -f "$page" ] && [ $(( now - $(mtime "$page") )) -lt 240 ] && busy="you using the ai page"
+[ -z "$busy" ] && [ -n "$(${AI_WHO:-who})" ] && busy="an SSH login"
+# a chat carrying on after a plan limit resets (limitwait.note_next_wake writes when): kept on for one due within the
+# idle minutes, never for a reset hours away (a weekly wait would cost days); the page says the box may be off then
+wake=${AI_LIMIT_WAKE:-/home/ubuntu/.config/claude-agent/limit-wake}
+if [ -z "$busy" ] && [ -f "$wake" ]; then
+  at=$(head -c 20 "$wake" | tr -cd '0-9')
+  if [ -n "$at" ] && [ $(( at - now )) -le $(( minutes * 60 )) ] && [ $(( now - at )) -lt 900 ]; then
+    busy="a chat carrying on when a plan limit resets"
+  fi
+fi
+
+# every 2 hours on: tell him
+up=$(awk '{print int($1)}' "${AI_UPTIME_FILE:-/proc/uptime}")
+boot=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null || echo boot)
+told=$(cat "$state/told-$boot" 2>/dev/null || echo 0)
+due=$(( up / 7200 * 2 ))
+if [ "$due" -gt "$told" ]; then
+  echo "$due" > "$state/told-$boot"
+  rm -f $(ls "$state"/told-* 2>/dev/null | grep -v "told-$boot") 2>/dev/null
+  $ping still "$due" "${busy:-nothing (switching off within ${minutes} idle minutes)}" \
+    "$(( $(cat "$month") / 60 ))" "$price" || true
+fi
+
+if [ -n "$busy" ]; then
+  touch "$stamp"; exit 0
+fi
+idle=$(( ( now - $(mtime "$stamp") ) / 60 ))
+if [ "$idle" -ge "$minutes" ]; then
+  logger -t ai-idle-stop "idle ${idle} min: switching the box off"
+  $ping idle "$idle" "$(( $(cat "$month") / 60 ))" "$price" || true
+  $halt -h now "ai cloud: idle ${idle} minutes"
+fi

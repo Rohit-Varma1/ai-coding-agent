@@ -1,0 +1,9 @@
+#!/bin/sh
+# ai-device-wait [-s SERIAL] [--max MINUTES] [what you'll do] (handsoff.wait_cli, 2026-11-25): a job waits for Rohit to
+# finish with a device in his phone queue, so his phone glows red and he gets a notification that it's waiting. Exits 0
+# when he's done (or isn't on it), 1 still busy at --max (20 min by default), 3 he's away with it.
+if [ -n "$AI_HANDS_PY" ] && [ -x "$AI_HANDS_PY" ]; then
+  exec "$AI_HANDS_PY" -I "$(dirname "$0")/../handsoff.py" --wait "$@"
+fi
+echo "ai-device-wait: hands-off isn't on in this run: nothing to wait for, go ahead" >&2
+exit 0

@@ -1,0 +1,12 @@
+[Unit]
+Description=ai cloud: tell Rohit the box has started
+After=network-online.target ai-server.service tailscaled.service
+Wants=network-online.target
+[Service]
+Type=oneshot
+User=ubuntu
+Environment=HOME=/home/ubuntu
+ExecStartPre=/bin/sleep 20
+ExecStart=/usr/local/bin/ai-cloud-ping started
+[Install]
+WantedBy=multi-user.target

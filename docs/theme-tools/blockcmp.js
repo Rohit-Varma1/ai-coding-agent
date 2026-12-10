@@ -1,0 +1,2 @@
+const {PNG}=require('pngjs'),fs=require('fs');const [x,y]=process.argv.slice(2);const a=PNG.sync.read(fs.readFileSync(x)),b=PNG.sync.read(fs.readFileSync(y));let worst=0;
+for(let by=0;by<a.height;by+=16)for(let bx=0;bx<a.width;bx+=16){let s=0,n=0;for(let yy=by;yy<Math.min(by+16,a.height);yy++)for(let xx=bx;xx<Math.min(bx+16,a.width);xx++){const i=(yy*a.width+xx)*4;s+=Math.abs(a.data[i]-b.data[i])+Math.abs(a.data[i+1]-b.data[i+1])+Math.abs(a.data[i+2]-b.data[i+2]);n++;}worst=Math.max(worst,s/n);}console.log(x,'->',y,'worst block',worst.toFixed(1));

@@ -1,0 +1,55 @@
+#!/bin/sh
+# ai's stand-in for adb inside a job (handsoff.py, 2026-11-20). A press, tap, swipe, key, typed text or app launch
+# on a real device is checked first: if Rohit touched that device in the last 30 s, it waits for him (up to 45 s),
+# then gives up on that one press. His own apps' dump hooks that open something count as presses (handsoff.hook_drives).
+# Everything else goes straight to the real adb, unchanged.
+real="${AI_REAL_ADB:-}"
+if [ -z "$real" ] || [ ! -x "$real" ]; then
+  # the first adb on PATH that isn't this file, however its folder is written there (a trailing slash or a relative
+  # folder found this stand-in again and it ran itself for ever, 2026-11-21 review)
+  here=$(cd "$(dirname "$0")" && pwd -P)
+  real=""
+  IFS_OLD=$IFS; IFS=:
+  for d in $PATH; do
+    [ -n "$d" ] && [ -x "$d/adb" ] || continue
+    [ "$(cd "$d" 2>/dev/null && pwd -P)" = "$here" ] && continue
+    real="$d/adb"; break
+  done
+  IFS=$IFS_OLD
+  [ -n "$real" ] || { echo "adb: not found" >&2; exit 127; }
+fi
+# The phone queue (phonequeue.py, 2026-11-23). Which device this command is for, as handsoff._serial_of reads it:
+# -s SERIAL, else ANDROID_SERIAL; -e, -d or -t: not one of his to check; none of them: adb's default (his phone, to ai).
+runs="${AI_HANDS_RUNS:-$HOME/.config/claude-agent/runs}"
+if [ -n "$AI_HANDS_PY" ] && [ -x "$AI_HANDS_PY" ] && { [ -s "$runs/away-devices" ] || [ -s "$runs/glow-devices" ]; }; then
+  serial=""; how=""; prev=""
+  for a in "$@"; do  # adb's own options, up to the command word ("logcat -d" is logcat's -d, not adb's)
+    if [ -n "$prev" ]; then
+      if [ "$prev" = "-s" ]; then serial="$a"; how=s; break; fi
+      prev=""; continue
+    fi
+    case "$a" in -s|-H|-P|-L) prev="$a" ;; -e|-d|-t|-t*) how=other; break ;; -*) ;; *) break ;; esac
+  done
+  if [ -z "$how" ]; then
+    if [ -n "${ANDROID_SERIAL:-}" ]; then serial="$ANDROID_SERIAL"; how=s; else how=default; fi
+  fi
+  # He's away with that device ("going with pixel...so wait for when i come back"): every command to it goes through
+  # the check, a screenshot or a log too, and is refused at once. Any other device or emulator: straight on, as before.
+  if [ -s "$runs/away-devices" ] && { [ "$how" = default ] || { [ "$how" = s ] && grep -qxF -- "$serial" "$runs/away-devices"; }; }; then
+    AI_REAL_ADB="$real" exec "$AI_HANDS_PY" -I "$(dirname "$0")/../handsoff.py" --shim "$@"
+  fi
+  # A screenshot or recording on a device whose glow shows: the glow steps aside first (phone-queue pause).
+  case " $* " in
+    *" screencap"*|*" screenrecord"*)
+      if [ -s "$runs/glow-devices" ] && { [ "$how" = default ] || { [ "$how" = s ] && grep -qxF -- "$serial" "$runs/glow-devices"; }; }; then
+        AI_REAL_ADB="$real" exec "$AI_HANDS_PY" -I "$(dirname "$0")/../handsoff.py" --shim "$@"
+      fi ;;
+  esac
+fi
+case " $* " in
+  *"input "*|*"am start"*|*"am broadcast"*|*"am startservice"*|*"am start-foreground-service"*|*"am instrument"*|*"cmd statusbar"*|*"svc power"*|*"cmd activity start"*|*"uiautomator"*|*"dumpsys activity service com.rohitvarma."*)
+    if [ -n "$AI_HANDS_PY" ] && [ -x "$AI_HANDS_PY" ]; then
+      AI_REAL_ADB="$real" exec "$AI_HANDS_PY" -I "$(dirname "$0")/../handsoff.py" --shim "$@"
+    fi ;;
+esac
+exec "$real" "$@"

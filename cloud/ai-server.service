@@ -1,0 +1,15 @@
+[Unit]
+Description=ai page server
+After=network-online.target tailscaled.service
+[Service]
+User=ubuntu
+Environment=AI_SERVE_KEEP=1 HOME=/home/ubuntu PATH=/home/ubuntu/.local/bin:/snap/bin:/home/ubuntu/android-sdk/platform-tools:/usr/local/bin:/usr/bin:/bin ANDROID_HOME=/home/ubuntu/android-sdk
+EnvironmentFile=-/home/ubuntu/.config/cloudflare.env
+ExecStart=/home/ubuntu/claude-agent/.venv/bin/python -I /home/ubuntu/claude-agent/ai.py _serve
+KillMode=process
+Restart=always
+RestartSec=10
+StandardOutput=append:/home/ubuntu/.config/claude-agent/runs/remote.log
+StandardError=append:/home/ubuntu/.config/claude-agent/runs/remote.log
+[Install]
+WantedBy=multi-user.target

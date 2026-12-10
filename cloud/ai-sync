@@ -1,0 +1,23 @@
+#!/bin/bash
+# ai cloud: bring ai and every project up to date from GitHub (Rohit, 2026-11-13: the box's copies must not go
+# stale while it sits switched off). Runs at boot before the ai page starts (ai-sync.service), and by hand.
+# Only fast-forwards: a project with work of its own here (uncommitted, or commits not on GitHub) is left alone.
+log=/home/ubuntu/.config/claude-agent/runs/sync.log
+exec >>"$log" 2>&1
+echo "== $(date '+%F %T') sync"
+cd /home/ubuntu/claude-agent || exit 0
+before=$(md5sum requirements.txt | cut -c1-32)
+if git pull -q --ff-only; then echo "ai: $(git log --oneline -1)"; else echo "ai: not updated (local changes?)"; fi
+if [ "$before" != "$(md5sum requirements.txt | cut -c1-32)" ]; then
+  .venv/bin/pip install -q --disable-pip-version-check -r requirements.txt && echo "ai: Python packages updated"
+fi
+for d in /home/ubuntu/projects/*/; do
+  [ -d "$d/.git" ] || continue
+  name=$(basename "$d")
+  if [ -n "$(git -C "$d" status --porcelain --untracked-files=no)" ]; then echo "$name: skipped, changes not committed"; continue; fi
+  git -C "$d" fetch -q || { echo "$name: fetch failed"; continue; }
+  if [ -n "$(git -C "$d" log --oneline @{u}..HEAD 2>/dev/null)" ]; then echo "$name: skipped, commits not on GitHub yet"; continue; fi
+  old=$(git -C "$d" rev-parse --short HEAD)
+  git -C "$d" merge -q --ff-only @{u} 2>/dev/null && new=$(git -C "$d" rev-parse --short HEAD) && [ "$old" != "$new" ] && echo "$name: $old -> $new"
+done
+echo "== done $(date '+%T')"

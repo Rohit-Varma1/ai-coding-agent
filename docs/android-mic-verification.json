@@ -1,0 +1,69 @@
+{
+  "date": "2026-11-15",
+  "device": "Android phone, car Bluetooth connected",
+  "captures": [
+    {
+      "path": "new helper",
+      "trial": 1,
+      "inputLabel": "Speakerphone",
+      "source": "MIC",
+      "mode": "MODE_NORMAL",
+      "silenced": false,
+      "scoRequested": false,
+      "scoApplied": false,
+      "a2dpSuspended": false,
+      "noNewScoEvents": true,
+      "chunks": 11,
+      "stopped": true,
+      "recordingGoneAfterStop": true
+    },
+    {
+      "path": "new helper",
+      "trial": 2,
+      "inputLabel": "Speakerphone",
+      "source": "MIC",
+      "mode": "MODE_NORMAL",
+      "silenced": false,
+      "scoRequested": false,
+      "scoApplied": false,
+      "a2dpSuspended": false,
+      "noNewScoEvents": true,
+      "chunks": 11,
+      "stopped": true,
+      "recordingGoneAfterStop": true
+    },
+    {
+      "path": "new helper",
+      "trial": 3,
+      "inputLabel": "Speakerphone",
+      "source": "MIC",
+      "mode": "MODE_NORMAL",
+      "silenced": false,
+      "scoRequested": false,
+      "scoApplied": false,
+      "a2dpSuspended": false,
+      "noNewScoEvents": true,
+      "chunks": 11,
+      "stopped": true,
+      "recordingGoneAfterStop": true
+    },
+    {
+      "path": "already-open Cloud page",
+      "trial": 1,
+      "inputLabel": "Speakerphone",
+      "source": "MIC",
+      "mode": "MODE_NORMAL",
+      "silenced": false,
+      "scoRequested": false,
+      "scoApplied": false,
+      "a2dpSuspended": false,
+      "noNewScoEvents": true,
+      "chunks": 11,
+      "stopped": true,
+      "recordingGoneAfterStop": true
+    }
+  ],
+  "automatedTests": 684,
+  "scope": "Real Chrome getUserMedia/MediaRecorder using shipped constraints; metadata only, no audio saved or uploaded. Not an audible car or noisy-car transcription measurement.",
+  "localMacDeployment": "not recorded"
+}

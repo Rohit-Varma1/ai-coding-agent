@@ -1,0 +1,18 @@
+#!/bin/bash
+# ai cloud: a push to Rohit's phone about the box itself (Rohit, 2026-11-13: "I got worried... who started it").
+#   ai-cloud-ping started                                   at boot (ai-cloud-ping.service): the box is on
+#   ai-cloud-ping still <hours> <why> <month-min> <price>   from ai-idle-stop every 2 hours on (2026-11-17: "tell me
+#                                                           if it keeps running")
+#   ai-cloud-ping idle <minutes> <month-min> <price>        from ai-idle-stop, just before it switches the box off
+cd /home/ubuntu/claude-agent || exit 0
+exec /home/ubuntu/claude-agent/.venv/bin/python -I - "$@" <<'PY'
+import sys
+sys.path.insert(0, "/home/ubuntu/claude-agent")
+import ai, remote
+from cloudbox import ping_message
+link = remote.phone_link(ai.CONFIG, "/")
+msg = ping_message(sys.argv[1:])
+if link and msg.pop("_link", False):
+    msg["click"] = link
+remote.push(ai, msg)
+PY

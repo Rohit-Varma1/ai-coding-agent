@@ -1,0 +1,5 @@
+claude-agent-sdk==0.2.187
+anthropic==2.8.0
+rich==15.0.0
+markdown==3.11.2
+prompt_toolkit==3.0.53
